@@ -99,7 +99,7 @@ impl A11y {
                 ui.list_box("results", "Results", |ui| {
                     for (index, entry) in results.iter().enumerate().take(end).skip(start) {
                         ui.list_box_option(entry.id.to_string(), describe(entry, now))
-                            .with_accesskit(|node| node.set_position_in_set(index))
+                            .with_accesskit(|node| node.set_position_in_set(index + 1))
                             .selected(index == selected)
                             .focused(index == selected)
                             .on_focus(move || Request::Select(index))
