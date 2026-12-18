@@ -52,6 +52,10 @@ use crate::command::client::search::history_list::HistoryHighlighter;
 use crate::command::client::search::keybindings::KeymapSet;
 use crate::command::client::theme::{Meaning, Theme};
 
+#[cfg(feature = "a11y")]
+#[path = "a11y.rs"]
+mod a11y;
+
 const TAB_TITLES: [&str; 2] = ["Search", "Inspect"];
 
 /// Tells the shell integration to execute the returned line instead of inserting it.
@@ -2074,6 +2078,13 @@ pub async fn history(
 
     app.initialize_keymap_cursor(settings);
 
+    #[cfg(feature = "a11y")]
+    let mut a11y = a11y::A11y::new();
+    #[cfg(feature = "a11y")]
+    let a11y_wake = a11y.wake();
+    #[cfg(not(feature = "a11y"))]
+    let a11y_wake = Arc::new(tokio::sync::Notify::new());
+
     if inline_height > 0 && !popup_mode {
         terminal.clear()?;
     }
@@ -2109,6 +2120,8 @@ pub async fn history(
         terminal.draw(|f| {
             app.draw(f, &results, stats.as_ref(), inspecting.as_ref(), settings, theme, popup_mode);
         })?;
+        #[cfg(feature = "a11y")]
+        a11y.publish(&app, &results, stats.as_ref(), inspecting.as_ref(), settings);
 
         if let Some(whats_new) = &mut app.whats_new
             && let Some(write) = whats_new.record_if_drawn(settings)
@@ -2255,6 +2268,32 @@ pub async fn history(
             }
             history_count = &mut history_count => {
                 app.history_count = history_count.ok().and_then(Result::ok);
+            }
+            () = a11y_wake.notified() => {}
+        }
+
+        // Screen reader requests, applied like the keys they stand for.
+        #[cfg(feature = "a11y")]
+        for request in a11y.requests() {
+            match request {
+                a11y::Request::Select(index) if index < results.len() => {
+                    if index != app.results_state.selected() {
+                        app.inspecting_state.reset();
+                        app.results_state.select(index);
+                    }
+                }
+                a11y::Request::Accept(index) if index < results.len() => {
+                    app.accept = settings.enter_accept;
+                    accept = app.accept;
+                    break 'render InputAction::Accept(index);
+                }
+                a11y::Request::SetQuery(Some(query)) => {
+                    app.search.input = Cursor::from(query);
+                    app.search.input.end();
+                }
+                a11y::Request::Select(_)
+                | a11y::Request::Accept(_)
+                | a11y::Request::SetQuery(None) => {}
             }
         }
 

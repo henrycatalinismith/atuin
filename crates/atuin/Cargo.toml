@@ -74,7 +74,10 @@ default = [
     "pty-proxy",
     "octavo",
     "wrapped-gfx",
+    "a11y",
 ]
+# Exposes interactive search to screen readers through molerat, when running inside Box.
+a11y = ["client", "dep:molerat"]
 client = ["atuin-client"]
 sync = ["atuin-client/sync"]
 daemon = ["dep:async-stream", "atuin-client/daemon", "atuin-daemon", "dep:tokio-util"]
@@ -187,6 +190,7 @@ indicatif = { workspace = true }
 itertools = { workspace = true }
 jiff = { workspace = true }
 locked-tripwire = { workspace = true }
+molerat = { path = "../../../molerat", features = ["box"], optional = true }
 norm = { workspace = true }
 opentelemetry = { workspace = true, optional = true }
 opentelemetry-otlp = { workspace = true, optional = true }
